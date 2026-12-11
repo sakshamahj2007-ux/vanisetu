@@ -1,1 +1,502 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="ocean-light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0" />
+  <title>VaniSetu — Universal Live Translation &amp; Accessibility Studio</title>
+  <!-- Tailwind CSS Utility Framework & Tesseract.js OCR Engine -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
+  <!-- Typography: Fraunces (Display), Inter (UI), JetBrains Mono (Language Codes) -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+  <!-- External Ocean & Amber Stylesheet -->
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body class="min-h-screen flex flex-col">
 
+  <!-- =========================================================================
+       STICKY HEADER: BRANDING, 4-MODULE NAVIGATION & SUN/MOON THEME TOGGLE
+       ========================================================================= -->
+  <header class="sticky top-0 z-40 border-b backdrop-blur-md app-header">
+    <div class="max-w-7xl mx-auto px-3 sm:px-6 py-2.5 flex flex-wrap items-center justify-between gap-2.5">
+      <!-- Brand Identity & Exact Language Count -->
+      <div class="flex items-center gap-2.5">
+        <div class="w-9 h-9 rounded-xl flex items-center justify-center font-serif-brand font-bold text-lg shadow-sm brand-badge">
+          V
+        </div>
+        <div>
+          <div class="flex items-center gap-2">
+            <span class="font-serif-brand font-bold text-lg sm:text-xl tracking-tight">VaniSetu</span>
+            <span id="header-lang-count" class="text-[11px] font-mono-code font-semibold px-2 py-0.5 rounded-full lang-count-pill">496 Languages</span>
+          </div>
+          <p id="ui-brand-sub" class="text-[11px] hidden sm:block text-muted-var">Live Speech, Vision &amp; Call Bridge</p>
+        </div>
+      </div>
+
+      <!-- Single-Row 4-Module Navigation -->
+      <nav aria-label="Workspace Modules" class="flex items-center gap-1 overflow-x-auto max-w-full py-1 order-3 lg:order-2 w-full lg:w-auto justify-start lg:justify-center">
+        <button type="button" data-panel="panel-mic" class="tab-btn active px-3 py-2 rounded-xl text-xs sm:text-sm flex items-center gap-1.5">
+          <span>1.</span>
+          <span id="nav-label-mic">Start Live Mic</span>
+        </button>
+        <button type="button" data-panel="panel-vision" class="tab-btn px-3 py-2 rounded-xl text-xs sm:text-sm flex items-center gap-1.5">
+          <span>2.</span>
+          <span id="nav-label-vision">Scan Lens OCR</span>
+        </button>
+        <button type="button" data-panel="panel-call" class="tab-btn px-3 py-2 rounded-xl text-xs sm:text-sm flex items-center gap-1.5">
+          <span>3.</span>
+          <span id="nav-label-call">Live Call Translator</span>
+        </button>
+        <button type="button" data-panel="panel-stranger" class="tab-btn px-3 py-2 rounded-xl text-xs sm:text-sm flex items-center gap-1.5">
+          <span>4.</span>
+          <span id="nav-label-stranger">Stranger Bridge</span>
+        </button>
+      </nav>
+
+      <!-- Right Utility Bar: Voice Studio + Sun/Moon Icon Button -->
+      <div class="flex items-center gap-2 order-2 lg:order-3">
+        <button type="button" id="btn-open-audio-studio" class="btn-secondary px-2.5 py-2 rounded-xl text-xs font-medium flex items-center gap-1.5" title="Voice &amp; Speed Settings">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M11 5L6 9H2v6h4l5 4V5zM15.54 8.46a5 5 0 010 7.07M19.07 4.93a10 10 0 010 14.14" />
+          </svg>
+          <span class="hidden sm:inline" id="ui-voice-btn">Voice</span>
+        </button>
+
+        <!-- Single Sun / Moon Icon Button -->
+        <button type="button" id="btn-theme-toggle" aria-label="Switch Appearance" title="Switch Appearance" class="btn-secondary w-9 h-9 rounded-xl flex items-center justify-center">
+          <span class="theme-icon-slot flex items-center justify-center"></span>
+        </button>
+      </div>
+    </div>
+
+    <!-- Global Source <-> Target Language Selector Bar (Defaults to English -> English) -->
+    <div class="border-t px-3 sm:px-6 py-2 lang-bar-strip">
+      <div class="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-2">
+        <div class="flex flex-1 min-w-[260px] items-center gap-2">
+          <!-- Source Language Button -->
+          <button type="button" id="btn-select-source" class="flex-1 surface-card px-3 py-2 rounded-xl flex items-center justify-between gap-2 text-left hover:opacity-95 transition">
+            <div class="min-w-0">
+              <div id="ui-source-caption" class="text-[10px] uppercase tracking-wider font-semibold text-muted-var">I Speak (Source)</div>
+              <div class="text-xs sm:text-sm font-bold truncate" id="source-lang-display">English (United States)</div>
+            </div>
+            <div class="flex items-center gap-1.5 shrink-0">
+              <span id="source-lang-code" class="font-mono-code text-[11px] font-bold px-2 py-0.5 rounded-md code-badge-ocean">en-US</span>
+              <span class="text-xs text-ocean-var">▼</span>
+            </div>
+          </button>
+
+          <!-- Swap Languages Button -->
+          <button type="button" id="btn-swap-langs" title="Swap Languages" aria-label="Swap Languages" class="btn-secondary w-9 h-9 shrink-0 rounded-xl flex items-center justify-center font-bold text-sm">
+            ⇄
+          </button>
+
+          <!-- Target Language Button -->
+          <button type="button" id="btn-select-target" class="flex-1 surface-card px-3 py-2 rounded-xl flex items-center justify-between gap-2 text-left hover:opacity-95 transition">
+            <div class="min-w-0">
+              <div id="ui-target-caption" class="text-[10px] uppercase tracking-wider font-semibold text-muted-var">Translate To (Target)</div>
+              <div class="text-xs sm:text-sm font-bold truncate" id="target-lang-display">English (United States)</div>
+            </div>
+            <div class="flex items-center gap-1.5 shrink-0">
+              <span id="target-lang-code" class="font-mono-code text-[11px] font-bold px-2 py-0.5 rounded-md code-badge-amber">en-US</span>
+              <span class="text-xs text-amber-var">▼</span>
+            </div>
+          </button>
+        </div>
+
+        <div class="flex items-center gap-2 text-[11px] text-secondary-var">
+          <span class="inline-block w-2 h-2 rounded-full dot-amber"></span>
+          <span id="ui-engine-status">Ocean &amp; Amber Bridge Ready</span>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- =========================================================================
+       MAIN WORKSPACE CONTAINER (4 MODULES)
+       ========================================================================= -->
+  <main class="flex-1 max-w-7xl w-full mx-auto px-3 sm:px-6 py-5 sm:py-7">
+
+    <!-- =======================================================================
+         MODULE 1: START LIVE MIC (OPENING SCREEN)
+         ======================================================================= -->
+    <section id="panel-mic" class="workspace-panel space-y-5">
+      <div class="surface-card rounded-2xl p-4 sm:p-6 space-y-5">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h1 id="ui-mic-title" class="font-serif-brand text-xl sm:text-2xl font-bold">Start Live Mic</h1>
+            <p id="ui-mic-subtitle" class="text-xs sm:text-sm mt-0.5 text-secondary-var">Speak naturally or type any phrase for real-time translation and voice playback.</p>
+          </div>
+
+          <div class="flex items-center gap-3">
+            <!-- Live Audio Equalizer -->
+            <div id="mic-eq" class="flex items-end gap-1 h-7 px-2" aria-hidden="true">
+              <span class="eq-bar"></span>
+              <span class="eq-bar"></span>
+              <span class="eq-bar"></span>
+              <span class="eq-bar"></span>
+              <span class="eq-bar"></span>
+            </div>
+
+            <!-- Primary Start / Stop Live Mic Action -->
+            <button type="button" id="btn-live-mic-toggle" class="btn-primary px-4 sm:px-5 py-2.5 rounded-xl font-bold text-xs sm:text-sm flex items-center gap-2 shadow-sm">
+              <span id="mic-btn-dot" class="w-2.5 h-2.5 rounded-full bg-white"></span>
+              <span id="btn-live-mic-label">Start Live Mic</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Two-Column Live Speech & Translation Boxes -->
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+          <!-- Source Input Card -->
+          <div class="surface-muted rounded-2xl p-4 flex flex-col justify-between space-y-3">
+            <div class="flex items-center justify-between gap-2">
+              <div class="flex items-center gap-2 min-w-0">
+                <span class="text-xs font-bold uppercase tracking-wider truncate text-ocean-var" id="mic-source-badge">Source: English (United States)</span>
+                <span id="mic-source-code" class="font-mono-code text-[11px] font-bold px-2 py-0.5 rounded-md shrink-0 code-badge-ocean">en-US</span>
+              </div>
+              <button type="button" id="btn-mic-clear" class="text-xs font-medium hover:underline shrink-0 text-muted-var">Clear</button>
+            </div>
+
+            <textarea id="mic-source-text" rows="4" placeholder="Tap Start Live Mic to speak, or type here to translate immediately..." class="w-full bg-transparent resize-none text-base sm:text-lg font-medium focus:outline-none leading-relaxed">Hello, how can I help you today?</textarea>
+
+            <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-subtle-var">
+              <div class="flex flex-wrap gap-1.5">
+                <button type="button" data-phrase="Hello, how can I help you today?" class="quick-phrase-btn btn-secondary px-2.5 py-1 rounded-lg text-xs">Greeting</button>
+                <button type="button" data-phrase="Where is the nearest hospital or pharmacy?" class="quick-phrase-btn btn-secondary px-2.5 py-1 rounded-lg text-xs">Directions</button>
+                <button type="button" data-phrase="Thank you very much for your assistance." class="quick-phrase-btn btn-secondary px-2.5 py-1 rounded-lg text-xs">Thank you</button>
+              </div>
+              <button type="button" id="btn-mic-translate-now" class="btn-primary px-3.5 py-1.5 rounded-lg text-xs font-semibold">Translate</button>
+            </div>
+          </div>
+
+          <!-- Target Output Card -->
+          <div class="surface-card rounded-2xl p-4 flex flex-col justify-between space-y-3 card-amber-accent">
+            <div class="flex items-center justify-between gap-2">
+              <div class="flex items-center gap-2 min-w-0">
+                <span class="text-xs font-bold uppercase tracking-wider truncate text-amber-var" id="mic-target-badge">Target: English (United States)</span>
+                <span id="mic-target-code" class="font-mono-code text-[11px] font-bold px-2 py-0.5 rounded-md shrink-0 code-badge-amber">en-US</span>
+              </div>
+              <div class="flex items-center gap-1.5 shrink-0">
+                <button type="button" id="btn-mic-speak-target" class="btn-primary px-3 py-1 rounded-lg text-xs font-semibold flex items-center gap-1">
+                  <span>🔊</span>
+                  <span id="ui-listen-btn">Listen</span>
+                </button>
+                <button type="button" id="btn-mic-copy-target" class="btn-secondary px-2.5 py-1 rounded-lg text-xs font-medium">Copy</button>
+              </div>
+            </div>
+
+            <div id="mic-target-output" class="min-h-[112px] text-lg sm:text-xl font-bold leading-relaxed break-words">
+              Hello, how can I help you today?
+            </div>
+
+            <div class="flex items-center justify-between pt-2 border-t text-xs border-subtle-var text-muted-var">
+              <label class="inline-flex items-center gap-1.5 cursor-pointer select-none">
+                <input type="checkbox" id="chk-mic-autospeak" checked class="rounded" />
+                <span id="ui-autospeak-label">Auto-Speak</span>
+              </label>
+              <span id="mic-latency-tag" class="font-mono-code text-[11px]">Live Bridge</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- =======================================================================
+         MODULE 2: SCAN LENS OCR (CLICK PHOTO, SCAN, UPLOAD IMAGE)
+         ======================================================================= -->
+    <section id="panel-vision" class="workspace-panel hidden space-y-5">
+      <div class="surface-card rounded-2xl p-4 sm:p-6 space-y-5">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 id="ui-vision-title" class="font-serif-brand text-xl sm:text-2xl font-bold">Scan Lens OCR</h2>
+            <p id="ui-vision-subtitle" class="text-xs sm:text-sm mt-0.5 text-secondary-var">Click a photo with your camera, upload an image, or scan printed signs &amp; documents to extract and translate text.</p>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-2">
+            <button type="button" id="btn-vision-click-photo" class="btn-primary px-3.5 py-2 rounded-xl text-xs font-bold flex items-center gap-1.5">
+              <span>📷</span>
+              <span>Click Photo</span>
+            </button>
+
+            <button type="button" id="btn-vision-scan-now" class="btn-secondary btn-ocean-outline px-3.5 py-2 rounded-xl text-xs font-bold flex items-center gap-1.5">
+              <span>🔍</span>
+              <span>Scan</span>
+            </button>
+
+            <label class="btn-secondary px-3.5 py-2 rounded-xl text-xs font-bold cursor-pointer flex items-center gap-1.5">
+              <span>🖼️</span>
+              <span>Upload Image</span>
+              <input type="file" id="vision-image-input" accept="image/*,.txt,.md,.csv" class="hidden" />
+            </label>
+
+            <button type="button" id="btn-vision-stop-cam" class="btn-secondary px-3 py-2 rounded-xl text-xs font-semibold hidden">
+              Close Camera
+            </button>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+          <!-- Left Column: Camera / Image Drop & Preview Stage + Extracted Text -->
+          <div class="space-y-3">
+            <div id="vision-cam-wrapper" class="hidden relative rounded-2xl overflow-hidden bg-black aspect-video border border-strong-var">
+              <video id="vision-video" autoplay playsinline muted class="w-full h-full object-cover"></video>
+              <div class="absolute bottom-3 left-1/2 -translate-x-1/2 flex items-center gap-2">
+                <button type="button" id="btn-vision-capture" class="btn-primary px-4 py-2 rounded-xl text-xs font-bold shadow-lg flex items-center gap-1.5">
+                  <span>📸</span>
+                  <span>Snap &amp; Scan Photo</span>
+                </button>
+              </div>
+            </div>
+
+            <div id="vision-drop-zone" class="surface-muted rounded-2xl p-3.5 border-2 border-dashed transition border-strong-var">
+              <div id="vision-empty-drop" class="py-4 text-center space-y-2">
+                <p class="text-xs font-semibold text-secondary-var">
+                  Click a photo, upload an image, or drag &amp; drop a picture of any signboard, menu, or document here
+                </p>
+                <div class="flex flex-wrap justify-center gap-2 pt-1">
+                  <button type="button" id="btn-vision-drop-camera" class="btn-secondary px-3 py-1.5 rounded-lg text-xs font-semibold">📷 Open Camera</button>
+                  <label class="btn-secondary px-3 py-1.5 rounded-lg text-xs font-semibold cursor-pointer">
+                    <span>📁 Choose Image File</span>
+                    <input type="file" id="vision-drop-file-input" accept="image/*,.txt,.md,.csv" class="hidden" />
+                  </label>
+                </div>
+              </div>
+
+              <div id="vision-image-stage" class="hidden space-y-2">
+                <div class="relative rounded-xl overflow-hidden bg-black/90 max-h-64 flex items-center justify-center">
+                  <img id="vision-image-preview" alt="Captured or uploaded document preview" class="max-h-64 w-auto object-contain" />
+                  <div id="vision-scan-beam" class="scan-laser hidden"></div>
+                </div>
+                <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
+                  <span id="vision-ocr-status" class="font-medium text-ocean-var">Image ready — click Scan to extract text</span>
+                  <div class="flex items-center gap-1.5">
+                    <button type="button" id="btn-vision-rescan" class="btn-primary px-2.5 py-1 rounded-lg text-xs font-semibold">🔍 Scan Image</button>
+                    <button type="button" id="btn-vision-clear-image" class="btn-secondary px-2.5 py-1 rounded-lg text-xs">Remove</button>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div class="surface-muted rounded-2xl p-4 space-y-2.5">
+              <div class="flex items-center justify-between">
+                <span class="text-xs font-bold uppercase tracking-wider text-ocean-var">Extracted / Entered Text</span>
+                <button type="button" id="btn-vision-translate" class="btn-primary px-3 py-1.5 rounded-lg text-xs font-bold">Translate Text</button>
+              </div>
+              <textarea id="vision-source-text" rows="4" placeholder="Text scanned from your clicked or uploaded image will appear here—or type/paste directly..." class="w-full bg-transparent resize-none text-sm sm:text-base focus:outline-none leading-relaxed">Platform 4 Express Train departs at 18:30. Please keep your boarding pass ready for inspection.</textarea>
+            </div>
+          </div>
+
+          <!-- Right Column: Translated Document Output -->
+          <div class="surface-card rounded-2xl p-4 flex flex-col justify-between space-y-3 card-amber-accent">
+            <div class="flex items-center justify-between gap-2">
+              <div class="flex items-center gap-2 min-w-0">
+                <span class="text-xs font-bold uppercase tracking-wider truncate text-amber-var" id="vision-target-badge">Translated (English)</span>
+                <span id="vision-target-code" class="font-mono-code text-[11px] font-bold px-2 py-0.5 rounded-md shrink-0 code-badge-amber">en-US</span>
+              </div>
+              <div class="flex items-center gap-1.5 shrink-0">
+                <button type="button" id="btn-vision-speak" class="btn-primary px-3 py-1 rounded-lg text-xs font-semibold">🔊 Read Aloud</button>
+                <button type="button" id="btn-vision-copy" class="btn-secondary px-2.5 py-1 rounded-lg text-xs">Copy</button>
+              </div>
+            </div>
+            <div id="vision-target-output" class="min-h-[160px] text-base sm:text-lg font-semibold leading-relaxed">
+              Platform 4 Express Train departs at 18:30. Please keep your boarding pass ready for inspection.
+            </div>
+            <p id="vision-lang-note" class="text-[11px] text-muted-var">Supports camera photo capture, image upload OCR scanning, and instant translation across 496 languages.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- =======================================================================
+         MODULE 3: LIVE CALL TRANSLATOR (SINGLE-CLICK BIDIRECTIONAL CALL BRIDGE)
+         ======================================================================= -->
+    <section id="panel-call" class="workspace-panel hidden space-y-5">
+      <div class="surface-card rounded-2xl p-4 sm:p-6 space-y-5">
+        <div class="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-subtle-var">
+          <div>
+            <div class="flex items-center gap-2">
+              <h2 id="ui-call-title" class="font-serif-brand text-xl sm:text-2xl font-bold">Live Call Translator</h2>
+              <span id="call-live-pill" class="text-[11px] font-mono-code font-bold px-2.5 py-0.5 rounded-full pill-standby">STANDBY</span>
+            </div>
+            <p id="ui-call-subtitle" class="text-xs sm:text-sm mt-0.5 text-secondary-var">Turn on Live Call once: what the caller speaks transfers to your language, and what you speak transfers to theirs.</p>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-2">
+            <button type="button" id="btn-toggle-live-call" class="btn-primary px-4 sm:px-5 py-2.5 rounded-xl text-xs sm:text-sm font-bold flex items-center gap-2 shadow-sm">
+              <span id="call-btn-dot" class="w-2.5 h-2.5 rounded-full bg-white"></span>
+              <span id="btn-toggle-live-call-label">Start Live Call</span>
+            </button>
+
+            <button type="button" id="btn-call-mute-toggle" class="btn-secondary px-3 py-2.5 rounded-xl text-xs font-semibold">
+              🔊 Voice On
+            </button>
+
+            <button type="button" id="btn-toggle-pip" class="btn-secondary px-3 py-2.5 rounded-xl text-xs font-semibold">
+              Floating PiP
+            </button>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+          <!-- Lane A: Caller -> You -->
+          <div class="surface-muted rounded-2xl p-4 space-y-3">
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-xs font-bold uppercase tracking-wider text-amber-var">1. Caller Speaks → Translated to You</span>
+              <button type="button" id="btn-call-sim-incoming" class="btn-secondary px-2.5 py-1 rounded-lg text-xs font-semibold">Simulate Caller</button>
+            </div>
+
+            <div class="space-y-2">
+              <label class="text-[11px] font-semibold block text-muted-var">Caller's Incoming Speech (<span id="call-caller-lang-name">English (United States)</span>)</label>
+              <div class="flex gap-2">
+                <input type="text" id="call-incoming-input" value="Hello, I am calling regarding the delivery of your order." class="flex-1 px-3 py-2 rounded-xl text-sm surface-card focus:outline-none" />
+                <button type="button" id="btn-call-translate-incoming" class="btn-primary px-3 py-2 rounded-xl text-xs font-bold">Receive</button>
+              </div>
+            </div>
+
+            <div class="surface-card rounded-xl p-3 space-y-1">
+              <div class="flex items-center justify-between">
+                <span class="text-[10px] uppercase font-bold text-muted-var">Translated For You (<span id="call-your-lang-name">English (United States)</span>)</span>
+                <button type="button" id="btn-call-play-incoming" class="text-xs font-semibold text-ocean-var">🔊 Replay</button>
+              </div>
+              <p id="call-incoming-translated" class="text-sm sm:text-base font-bold">Hello, I am calling regarding the delivery of your order.</p>
+            </div>
+          </div>
+
+          <!-- Lane B: You -> Caller -->
+          <div class="surface-muted rounded-2xl p-4 space-y-3">
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-xs font-bold uppercase tracking-wider text-ocean-var">2. You Speak → Transferred to Caller</span>
+              <button type="button" id="btn-call-mic-you" class="btn-secondary px-2.5 py-1 rounded-lg text-xs font-semibold">🎙️ Speak Now</button>
+            </div>
+
+            <div class="space-y-2">
+              <label class="text-[11px] font-semibold block text-muted-var">Your Message (<span id="call-you-src-name">English (United States)</span>)</label>
+              <div class="flex gap-2">
+                <input type="text" id="call-outgoing-input" value="Please leave the package at the front gate, thank you." class="flex-1 px-3 py-2 rounded-xl text-sm surface-card focus:outline-none" />
+                <button type="button" id="btn-call-send-outgoing" class="btn-primary px-3 py-2 rounded-xl text-xs font-bold">Transfer</button>
+              </div>
+            </div>
+
+            <div class="surface-card rounded-xl p-3 space-y-1">
+              <div class="flex items-center justify-between">
+                <span class="text-[10px] uppercase font-bold text-muted-var">Spoken to Caller (<span id="call-caller-dst-name">English (United States)</span>)</span>
+                <button type="button" id="btn-call-replay-slow" class="text-xs font-semibold text-amber-var">🐢 0.75x Slow</button>
+              </div>
+              <p id="call-outgoing-translated" class="text-sm sm:text-base font-bold">Please leave the package at the front gate, thank you.</p>
+            </div>
+          </div>
+        </div>
+
+        <div class="surface-muted rounded-2xl p-3.5 space-y-2">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-bold uppercase tracking-wider text-secondary-var">Live Call Stream Log</span>
+            <div class="flex items-center gap-2">
+              <button type="button" id="btn-call-copy-log" class="btn-secondary px-2.5 py-1 rounded-lg text-xs">Copy Log</button>
+              <button type="button" id="btn-call-clear-log" class="btn-secondary px-2.5 py-1 rounded-lg text-xs">Clear</button>
+            </div>
+          </div>
+          <div id="call-feed-log" class="max-h-40 overflow-y-auto space-y-1.5 text-xs"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- =======================================================================
+         MODULE 4: STRANGER BRIDGE (FACE-TO-FACE SPLIT SCREEN)
+         ======================================================================= -->
+    <section id="panel-stranger" class="workspace-panel hidden space-y-5">
+      <div class="surface-card rounded-2xl p-4 sm:p-6 space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 id="ui-stranger-title" class="font-serif-brand text-xl sm:text-2xl font-bold">Stranger Bridge</h2>
+            <p id="ui-stranger-subtitle" class="text-xs sm:text-sm mt-0.5 text-secondary-var">Face-to-face split conversation screen with 180° top-card flip for across-the-table clarity.</p>
+          </div>
+          <div class="flex items-center gap-2">
+            <button type="button" id="btn-stranger-flip" class="btn-primary px-3.5 py-2 rounded-xl text-xs font-bold">
+              ↻ Flip Top Card 180°
+            </button>
+            <button type="button" id="btn-stranger-swap" class="btn-secondary px-3.5 py-2 rounded-xl text-xs font-semibold">
+              ⇄ Swap Sides
+            </button>
+          </div>
+        </div>
+
+        <div id="stranger-grid" class="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div id="stranger-partner-card" class="surface-muted rounded-2xl p-4 sm:p-5 space-y-3 transition-transform duration-300 stranger-partner-border">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-bold uppercase tracking-wider text-amber-var">Other Person (<span id="stranger-target-lang-label">English (United States)</span>)</span>
+              <button type="button" id="btn-stranger-partner-speak" class="btn-primary px-3 py-1 rounded-lg text-xs font-bold">🔊 Speak</button>
+            </div>
+            <div id="stranger-partner-output" class="min-h-[96px] text-lg sm:text-xl font-bold leading-relaxed">
+              Hello! Could you please tell me the way to the railway station?
+            </div>
+            <div class="flex gap-2">
+              <input type="text" id="stranger-partner-input" placeholder="Other person types or speaks reply..." class="flex-1 px-3 py-2 rounded-xl text-xs sm:text-sm surface-card focus:outline-none" />
+              <button type="button" id="btn-stranger-partner-send" class="btn-secondary px-3 py-2 rounded-xl text-xs font-bold">Reply</button>
+            </div>
+          </div>
+
+          <div id="stranger-you-card" class="surface-card rounded-2xl p-4 sm:p-5 space-y-3 stranger-you-border">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-bold uppercase tracking-wider text-ocean-var">You (<span id="stranger-source-lang-label">English (United States)</span>)</span>
+              <button type="button" id="btn-stranger-you-speak" class="btn-secondary px-3 py-1 rounded-lg text-xs font-bold">🔊 Speak</button>
+            </div>
+            <div id="stranger-you-output" class="min-h-[96px] text-lg sm:text-xl font-bold leading-relaxed">
+              Hello! Could you please tell me the way to the railway station?
+            </div>
+            <div class="flex gap-2">
+              <input type="text" id="stranger-you-input" value="Hello! Could you please tell me the way to the railway station?" placeholder="Type your message to show..." class="flex-1 px-3 py-2 rounded-xl text-xs sm:text-sm surface-muted focus:outline-none" />
+              <button type="button" id="btn-stranger-you-send" class="btn-primary px-3 py-2 rounded-xl text-xs font-bold">Send</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- =========================================================================
+       FLOATING PICTURE-IN-PICTURE (PiP) CALL OVERLAY
+       ========================================================================= -->
+  <aside id="floating-pip" class="hidden" aria-label="Floating Live Call Overlay">
+    <div id="pip-drag-header" class="px-3.5 py-2.5 flex items-center justify-between cursor-move select-none pip-header-bar">
+      <div class="flex items-center gap-2 text-xs font-bold">
+        <span class="w-2 h-2 rounded-full bg-white animate-pulse"></span>
+        <span>VaniSetu Live Call PiP</span>
+      </div>
+      <div class="flex items-center gap-1.5">
+        <button type="button" id="btn-pip-minimize" class="px-2 py-0.5 rounded bg-black/20 text-xs font-bold" title="Minimize">−</button>
+        <button type="button" id="btn-pip-close" class="px-2 py-0.5 rounded bg-black/20 text-xs font-bold" title="Close">×</button>
+      </div>
+    </div>
+    <div id="pip-body" class="p-3.5 space-y-2.5 text-xs">
+      <div class="flex items-center justify-between font-semibold text-muted-var">
+        <span id="pip-pair-label">English (United States) ⇄ English (United States)</span>
+        <span id="pip-status-badge" class="text-live-var">● Active</span>
+      </div>
+      <div class="surface-muted rounded-xl p-2.5 space-y-1">
+        <div class="text-[10px] uppercase font-bold text-amber-var">Caller → You</div>
+        <div id="pip-incoming-text" class="font-bold text-xs sm:text-sm">Hello, I am calling regarding the delivery of your order.</div>
+      </div>
+      <div class="surface-muted rounded-xl p-2.5 space-y-1">
+        <div class="text-[10px] uppercase font-bold text-ocean-var">You → Caller</div>
+        <div id="pip-outgoing-text" class="font-bold text-xs sm:text-sm">Please leave the package at the front gate, thank you.</div>
+      </div>
+    </div>
+  </aside>
+
+  <!-- =========================================================================
+       SEARCHABLE LANGUAGE PICKER MODAL
+       ========================================================================= -->
+  <div id="lang-modal" class="fixed inset-0 z-50 hidden items-center justify-center p-3 sm:p-6 bg-black/60 backdrop-blur-sm">
+    <div class="surface-card w-full max-w-2xl rounded-2xl overflow-hidden flex flex-col max-h-[85vh]">
+      <div class="p-4 border-b flex items-center justify-between gap-3 border-subtle-var">
+        <div>
+          <h3 id="lang-modal-title" class="font-serif-brand text-lg font-bold">Select Language</h3>
+          <p id="lang-modal-subtitle" class="text-xs text-muted-var">Search across 496 world, regional, indigenous &amp; sign languages</p>
+        </div>
+        <button type="button" id="btn-close-lang-modal" class="btn-secondary w-8 h-8 rounded-xl font-bold">×</button>
+      </div>
+
+      <div class="p-3.5 border-b space-y-2.5 lang-modal
